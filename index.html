@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Wallet Connection Demo</title>
+  <style>
+    body { font-family: Arial; padding: 20px }
+    button:disabled { opacity: 0.5 }
+  </style>
+</head>
+<body>
+
+  <h2>Wallet Connection Demo</h2>
+
+  <button id="connectBtn">Connect Wallet</button>
+
+  <p><b>Status:</b> <span id="status">Not connected</span></p>
+  <p><b>Wallet:</b> <span id="address">-</span></p>
+  <p><b>Balance:</b> <span id="balance">-</span></p>
+  <p><b>Network:</b> <span id="network">-</span></p>
+
+  <script>
+    const connectBtn = document.getElementById("connectBtn");
+    const statusEl = document.getElementById("status");
+    const addressEl = document.getElementById("address");
+    const balanceEl = document.getElementById("balance");
+    const networkEl = document.getElementById("network");
+
+    let state = {
+      address: null,
+      chainId: null
+    };
+
+    const FUJI_CHAIN_ID = "0xa869";
+
+    const shortenAddress = addr =>
+      addr.slice(0, 6) + "..." + addr.slice(-4);
+
+    async function connectWallet() {
+      if (!window.ethereum) {
+        statusEl.innerText = "Wallet not installed";
+        return;
+      }
+
+      try {
+        const accounts = await ethereum.request({
+          method: "eth_requestAccounts"
+        });
+
+        state.address = accounts[0];
+        state.chainId = await ethereum.request({
+          method: "eth_chainId"
+        });
+
+        updateUI();
+        await loadBalance();
+
+        connectBtn.disabled = true;
+
+      } catch (err) {
+        if (err.code === 4001) {
+          statusEl.innerText = "User rejected request";
+        } else {
+          statusEl.innerText = "Error: " + err.message;
+        }
+      }
+    }
+
+    function updateUI() {
+      addressEl.innerText =
+        shortenAddress(state.address) +
+        " - Roikhan Rijal Firdaus (23101140339)";
+
+      if (state.chainId === FUJI_CHAIN_ID) {
+        statusEl.innerText = "Connected";
+        networkEl.innerText = "Avalanche Fuji";
+      } else {
+        statusEl.innerText = "Wrong Network";
+        networkEl.innerText = "Unknown / Wrong Network";
+      }
+    }
+
+    async function loadBalance() {
+      const balanceHex = await ethereum.request({
+        method: "eth_getBalance",
+        params: [state.address, "latest"]
+      });
+
+      const balance = parseInt(balanceHex, 16) / 1e18;
+      balanceEl.innerText = balance.toFixed(4) + " AVAX";
+    }
+
+    // ✅ FIXED EVENT HANDLERS (NO RELOAD)
+    if (window.ethereum) {
+      ethereum.on("accountsChanged", (accounts) => {
+        if (accounts.length === 0) {
+          statusEl.innerText = "Wallet disconnected";
+          connectBtn.disabled = false;
+          addressEl.innerText = "-";
+          balanceEl.innerText = "-";
+          networkEl.innerText = "-";
+          return;
+        }
+
+        state.address = accounts[0];
+        updateUI();
+        loadBalance();
+      });
+
+      ethereum.on("chainChanged", (chainId) => {
+        state.chainId = chainId;
+        updateUI();
+      });
+    }
+
+    connectBtn.onclick = connectWallet;
+  </script>
+
+</body>
+</html>
